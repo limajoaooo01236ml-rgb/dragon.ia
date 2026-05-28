@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Dragon IO</title>
+
+<style>
+
+body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+    font-family:Arial;
+}
+
+canvas{
+    display:block;
+}
+
+#startButton{
+
+    position:absolute;
+
+    top:50%;
+    left:50%;
+
+    transform:translate(-50%,-50%);
+
+    padding:20px 50px;
+
+    font-size:30px;
+
+    border:none;
+
+    border-radius:15px;
+
+    background:linear-gradient(45deg,#00e5ff,#8a2be2);
+
+    color:white;
+
+    cursor:pointer;
+
+    box-shadow:0 0 30px #00e5ff;
+
+    transition:0.3s;
+
+    z-index:10;
+
+}
+
+#startButton:hover{
+
+    transform:translate(-50%,-50%) scale(1.1);
+
+}
+
+</style>
+</head>
+
+<body>
+
+<button id="startButton">COMEÇAR</button>
+
+<canvas id="canvas"></canvas>
+
+<script>
+
+// ================= CANVAS =================
+
+const canvas =
+document.getElementById("canvas");
+
+const ctx =
+canvas.getContext("2d");
+
+canvas.width =
+window.innerWidth;
+
+canvas.height =
+window.innerHeight;
+
+
+// ================= MUNDO =================
+
+const world = {
+
+    width:4000,
+    height:4000
+
+};
+
+
+// ================= CAMERA =================
+
+let camera = {
+
+    x:0,
+    y:0
+
+};
+
+
+// ================= GAME =================
+
+let gameStarted = false;
+
+let score = 0;
+
+
+// ================= MOUSE =================
+
+let mouse = {
+
+    x:canvas.width/2,
+    y:canvas.height/2
+
+};
+
+window.addEventListener("mousemove",(e)=>{
+
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+
+});
+
+
+// ================= ESTRELAS =================
+
+let stars = [];
+
+for(let i=0;i<700;i++){
+
+    stars.push({
+
+        x:Math.random()*world.width,
+        y:Math.random()*world.height,
+        size:Math.random()*2
+
+    });
+
+}
+
+function drawStars(){
+
+    ctx.fillStyle = "white";
+
+    for(let star of stars){
+
+        ctx.fillRect(
+
+            star.x - camera.x,
+            star.y - camera.y,
+
+            star.size,
+            star.size
+
+        );
+
+    }
+
+}
+
+
+// ================= BORDA MAPA =================
+
+function drawWorldBorder(){
+
+    ctx.strokeStyle =
+    "#00e5ff";
+
+    ctx.lineWidth = 10;
+
+    ctx.shadowBlur = 20;
+
+    ctx.shadowColor =
+    "#00e5ff";
+
+    ctx.strokeRect(
+
+        -camera.x,
+        -camera.y,
+
+        world.width,
+        world.height
+
+    );
+
+}
+
+
+// ================= SEGMENT =================
+
+class Segment{
+
+    constructor(x,y,size,color){
+
+        this.x = x;
+        this.y = y;
+
+        this.size = size;
+
+        this.color = color;
+
+        this.angle = 0;
+
+    }
+
+    follow(tx,ty){
+
+        let dx = tx - this.x;
+        let dy = ty - this.y;
+
+        this.angle =
+        Math.atan2(dy,dx);
+
+        this.x =
+        tx - Math.cos(this.angle)
+        * this.size * 1.4;
+
+        this.y =
+        ty - Math.sin(this.angle)
+        * this.size * 1.4;
+
+    }
+
+    draw(index){
+
+        ctx.save();
+
+        ctx.translate(
+
+            this.x - camera.x,
+            this.y - camera.y
+
+        );
+
+        ctx.rotate(this.angle);
+
+        let gradient =
+        ctx.createLinearGradient(
+            -this.size,
+            0,
+            this.size,
+            0
+        );
+
+        gradient.addColorStop(
+            0,
+            this.color
+        );
+
+        gradient.addColorStop(
+            1,
+            "purple"
+        );
+
+        ctx.fillStyle =
+        gradient;
+
+        ctx.shadowBlur = 20;
+
+        ctx.shadowColor =
+        this.color;
+
+        ctx.beginPath();
+
+        ctx.ellipse(
+
+            0,
+            0,
+
+            this.size*1.8,
+            this.size,
+
+            0,
+            0,
+            Math.PI*2
+
+        );
+
+        ctx.fill();
+
+        // asas
+
+        if(index === 4 ||
+           index === 5){
+
+            drawWing(this.color);
+
+        }
+
+        ctx.restore();
+
+    }
+
+}
+
+
+// ================= ASAS =================
+
+function drawWing(color){
+
+    ctx.fillStyle =
+    color;
+
+    ctx.globalAlpha = 0.3;
+
+    ctx.beginPath();
+
+    ctx.moveTo(-10,0);
+
+    ctx.quadraticCurveTo(
+        -50,-50,
+        -100,-20
+    );
+
+    ctx.quadraticCurveTo(
+        -60,-5,
+        -10,0
+    );
+
+    ctx.fill();
+
+    ctx.beginPath();
+
+    ctx.moveTo(-10,0);
+
+    ctx.quadraticCurveTo(
+        -50,50,
+        -100,20
+    );
+
+    ctx.quadraticCurveTo(
+        -60,5,
+        -10,0
+    );
+
+    ctx.fill();
+
+    ctx.globalAlpha = 1;
+
+}
+
+
+// ================= PLAYER =================
+
+let dragon = [];
+
+function createDragon(){
+
+    dragon = [];
+
+    let spawnX =
+    Math.random()*world.width;
+
+    let spawnY =
+    Math.random()*world.height;
+
+    for(let i=0;i<12;i++){
+
+        dragon.push(
+
+            new Segment(
+
+                spawnX,
+                spawnY,
+
+                18 - i*0.2,
+
+                "#00e5ff"
+
+            )
+
+        );
+
+    }
+
+}
+
+createDragon();
+
+
+// ================= BOTS =================
+
+let bots = [];
+
+function createBot(x,y,color){
+
+    let bot = {
+
+        segments:[],
+
+        head:{
+            x:x,
+            y:y,
+            speed:1.4
+        },
+
+        color:color
+
+    };
+
+    for(let i=0;i<18;i++){
+
+        bot.segments.push(
+
+            new Segment(
+
+                x,
+                y,
+
+                16 - i*0.2,
+
+                color
+
+            )
+
+        );
+
+    }
+
+    bots.push(bot);
+
+}
+
+createBot(2500,1500,"#ff0040");
+createBot(3200,1200,"#00ff88");
+createBot(1500,3000,"#ffaa00");
+
+
+// ================= PLAYER MOV =================
+
+let playerSpeed = 0.025;
+
+function updatePlayer(){
+
+    let targetX =
+    mouse.x + camera.x;
+
+    let targetY =
+    mouse.y + camera.y;
+
+    let dx =
+    targetX - dragon[0].x;
+
+    let dy =
+    targetY - dragon[0].y;
+
+    // LIMITADOR VELOCIDADE
+
+    let dist =
+    Math.sqrt(dx*dx + dy*dy);
+
+    let maxSpeed = 8;
+
+    let speed =
+    Math.min(dist * playerSpeed,maxSpeed);
+
+    let angle =
+    Math.atan2(dy,dx);
+
+    dragon[0].x +=
+    Math.cos(angle) * speed;
+
+    dragon[0].y +=
+    Math.sin(angle) * speed;
+
+    dragon[0].angle = angle;
+
+    for(let i=1;i<dragon.length;i++){
+
+        dragon[i].follow(
+
+            dragon[i-1].x,
+            dragon[i-1].y
+
+        );
+
+    }
+
+}
+
+
+// ================= BOTS IA =================
+
+function updateBots(){
+
+    for(let bot of bots){
+
+        let dx =
+        diamond.x - bot.head.x;
+
+        let dy =
+        diamond.y - bot.head.y;
+
+        let angle =
+        Math.atan2(dy,dx);
+
+        bot.head.x +=
+        Math.cos(angle)
+        * bot.head.speed;
+
+        bot.head.y +=
+        Math.sin(angle)
+        * bot.head.speed;
+
+        // LIMITES MAPA
+
+        bot.head.x =
+        Math.max(
+            50,
+            Math.min(
+                world.width-50,
+                bot.head.x
+            )
+        );
+
+        bot.head.y =
+        Math.max(
+            50,
+            Math.min(
+                world.height-50,
+                bot.head.y
+            )
+        );
+
+        bot.segments[0].follow(
+
+            bot.head.x,
+            bot.head.y
+
+        );
+
+        for(let i=1;i<bot.segments.length;i++){
+
+            bot.segments[i].follow(
+
+                bot.segments[i-1].x,
+                bot.segments[i-1].y
+
+            );
+
+        }
+
+    }
+
+}
+
+
+// ================= CABEÇA =================
+
+function drawHead(head,color){
+
+    ctx.save();
+
+    ctx.translate(
+
+        head.x - camera.x,
+        head.y - camera.y
+
+    );
+
+    ctx.rotate(head.angle);
+
+    let gradient =
+    ctx.createLinearGradient(
+        -20,
+        0,
+        20,
+        0
+    );
+
+    gradient.addColorStop(0,color);
+    gradient.addColorStop(1,"purple");
+
+    ctx.fillStyle =
+    gradient;
+
+    ctx.shadowBlur = 25;
+
+    ctx.shadowColor =
+    color;
+
+    ctx.beginPath();
+
+    ctx.moveTo(30,0);
+    ctx.lineTo(10,-18);
+    ctx.lineTo(-25,-12);
+    ctx.lineTo(-20,0);
+    ctx.lineTo(-25,12);
+    ctx.lineTo(10,18);
+
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.fillStyle = "white";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        12,-4,
+        3,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
+// ================= DIAMANTE =================
+
+let diamond = {
+
+    x:Math.random()*world.width,
+    y:Math.random()*world.height,
+
+    size:18
+
+};
+
+function randomDiamond(){
+
+    diamond.x =
+    Math.random()*world.width;
+
+    diamond.y =
+    Math.random()*world.height;
+
+}
+
+function drawDiamond(){
+
+    ctx.save();
+
+    ctx.translate(
+
+        diamond.x - camera.x,
+        diamond.y - camera.y
+
+    );
+
+    ctx.fillStyle =
+    "#00e5ff";
+
+    ctx.shadowBlur = 25;
+
+    ctx.shadowColor =
+    "#00e5ff";
+
+    ctx.beginPath();
+
+    ctx.moveTo(0,-diamond.size);
+    ctx.lineTo(diamond.size,0);
+    ctx.lineTo(0,diamond.size);
+    ctx.lineTo(-diamond.size,0);
+
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
+// ================= RUBI =================
+
+let ruby = {
+
+    x:Math.random()*world.width,
+    y:Math.random()*world.height,
+
+    size:28
+
+};
+
+function randomRuby(){
+
+    ruby.x =
+    Math.random()*world.width;
+
+    ruby.y =
+    Math.random()*world.height;
+
+}
+
+function drawRuby(){
+
+    ctx.save();
+
+    ctx.translate(
+
+        ruby.x - camera.x,
+        ruby.y - camera.y
+
+    );
+
+    ctx.fillStyle =
+    "#ff003c";
+
+    ctx.shadowBlur = 40;
+
+    ctx.shadowColor =
+    "#ff003c";
+
+    ctx.beginPath();
+
+    ctx.moveTo(0,-ruby.size);
+    ctx.lineTo(ruby.size,0);
+    ctx.lineTo(0,ruby.size);
+    ctx.lineTo(-ruby.size,0);
+
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
+// ================= GROW =================
+
+function growDragon(amount){
+
+    for(let i=0;i<amount;i++){
+
+        let last =
+        dragon[dragon.length-1];
+
+        dragon.push(
+
+            new Segment(
+
+                last.x,
+                last.y,
+
+                12,
+
+                "#00e5ff"
+
+            )
+
+        );
+
+    }
+
+}
+
+
+// ================= COLISÕES =================
+
+function checkDiamondCollision(){
+
+    let dx =
+    dragon[0].x - diamond.x;
+
+    let dy =
+    dragon[0].y - diamond.y;
+
+    let dist =
+    Math.sqrt(dx*dx + dy*dy);
+
+    if(dist < 40){
+
+        score++;
+
+        growDragon(1);
+
+        randomDiamond();
+
+    }
+
+}
+
+function checkRubyCollision(){
+
+    let dx =
+    dragon[0].x - ruby.x;
+
+    let dy =
+    dragon[0].y - ruby.y;
+
+    let dist =
+    Math.sqrt(dx*dx + dy*dy);
+
+    if(dist < 50){
+
+        score += 5;
+
+        growDragon(5);
+
+        randomRuby();
+
+    }
+
+}
+
+
+// PLAYER MORRE
+
+function checkBotCollision(){
+
+    for(let bot of bots){
+
+        for(let seg of bot.segments){
+
+            let dx =
+            dragon[0].x - seg.x;
+
+            let dy =
+            dragon[0].y - seg.y;
+
+            let dist =
+            Math.sqrt(dx*dx + dy*dy);
+
+            if(dist < 20){
+
+                score = 0;
+
+                createDragon();
+
+            }
+
+        }
+
+    }
+
+}
+
+
+// MORTE BORDA
+
+function checkBorderDeath(){
+
+    if(
+
+        dragon[0].x < 0 ||
+        dragon[0].x > world.width ||
+
+        dragon[0].y < 0 ||
+        dragon[0].y > world.height
+
+    ){
+
+        score = 0;
+
+        createDragon();
+
+    }
+
+}
+
+
+// ================= CAMERA =================
+
+function updateCamera(){
+
+    camera.x =
+    dragon[0].x -
+    canvas.width/2;
+
+    camera.y =
+    dragon[0].y -
+    canvas.height/2;
+
+}
+
+
+// ================= HUD =================
+
+function drawHUD(){
+
+    ctx.fillStyle =
+    "white";
+
+    ctx.font =
+    "22px Arial";
+
+    ctx.fillText(
+
+        "Tamanho: " +
+        dragon.length,
+
+        20,
+        40
+
+    );
+
+    ctx.fillText(
+
+        "Pontos: " +
+        score,
+
+        20,
+        75
+
+    );
+
+}
+
+
+// ================= MINI MAPA =================
+
+function drawMiniMap(){
+
+    let mapWidth = 220;
+    let mapHeight = 140;
+
+    let mapX =
+    canvas.width - 240;
+
+    let mapY = 20;
+
+    // fundo
+
+    ctx.fillStyle =
+    "rgba(0,0,0,0.5)";
+
+    ctx.fillRect(
+        mapX,
+        mapY,
+        mapWidth,
+        mapHeight
+    );
+
+    // borda
+
+    ctx.strokeStyle =
+    "white";
+
+    ctx.lineWidth = 2;
+
+    ctx.strokeRect(
+        mapX,
+        mapY,
+        mapWidth,
+        mapHeight
+    );
+
+    // PLAYER
+
+    ctx.fillStyle =
+    "#00e5ff";
+
+    ctx.beginPath();
+
+    ctx.arc(
+
+        mapX +
+        (dragon[0].x/world.width)
+        * mapWidth,
+
+        mapY +
+        (dragon[0].y/world.height)
+        * mapHeight,
+
+        5,
+        0,
+        Math.PI*2
+
+    );
+
+    ctx.fill();
+
+    // BOTS
+
+    for(let bot of bots){
+
+        ctx.fillStyle =
+        bot.color;
+
+        ctx.beginPath();
+
+        ctx.arc(
+
+            mapX +
+            (bot.segments[0].x/world.width)
+            * mapWidth,
+
+            mapY +
+            (bot.segments[0].y/world.height)
+            * mapHeight,
+
+            4,
+            0,
+            Math.PI*2
+
+        );
+
+        ctx.fill();
+
+    }
+
+    // DIAMANTE
+
+    ctx.fillStyle =
+    "#ffffff";
+
+    ctx.beginPath();
+
+    ctx.arc(
+
+        mapX +
+        (diamond.x/world.width)
+        * mapWidth,
+
+        mapY +
+        (diamond.y/world.height)
+        * mapHeight,
+
+        3,
+        0,
+        Math.PI*2
+
+    );
+
+    ctx.fill();
+
+    // RUBI
+
+    ctx.fillStyle =
+    "#ff003c";
+
+    ctx.beginPath();
+
+    ctx.arc(
+
+        mapX +
+        (ruby.x/world.width)
+        * mapWidth,
+
+        mapY +
+        (ruby.y/world.height)
+        * mapHeight,
+
+        3,
+        0,
+        Math.PI*2
+
+    );
+
+    ctx.fill();
+
+}
+
+
+// ================= START =================
+
+const startButton =
+document.getElementById(
+    "startButton"
+);
+
+startButton.addEventListener(
+
+    "click",
+
+    ()=>{
+
+        gameStarted = true;
+
+        startButton.style.display =
+        "none";
+
+    }
+
+);
+
+
+// ================= LOOP =================
+
+function animate(){
+
+    ctx.clearRect(
+
+        0,
+        0,
+
+        canvas.width,
+        canvas.height
+
+    );
+
+    drawStars();
+
+    drawWorldBorder();
+
+    if(gameStarted){
+
+        updatePlayer();
+
+        updateBots();
+
+        updateCamera();
+
+        checkDiamondCollision();
+
+        checkRubyCollision();
+
+        checkBotCollision();
+
+        checkBorderDeath();
+
+    }
+
+    // PLAYER
+
+    for(let i=dragon.length-1;i>=0;i--){
+
+        dragon[i].draw(i);
+
+    }
+
+    drawHead(
+        dragon[0],
+        "#00e5ff"
+    );
+
+    // BOTS
+
+    for(let bot of bots){
+
+        for(let i=bot.segments.length-1;i>=0;i--){
+
+            bot.segments[i].draw(i);
+
+        }
+
+        drawHead(
+            bot.segments[0],
+            bot.color
+        );
+
+    }
+
+    // ITENS
+
+    drawDiamond();
+
+    drawRuby();
+
+    // HUD
+
+    if(gameStarted){
+
+        drawHUD();
+
+        drawMiniMap();
+
+    }
+
+    requestAnimationFrame(
+        animate
+    );
+
+}
+
+animate();
+
+</script>
+
+</body>
+</html>
